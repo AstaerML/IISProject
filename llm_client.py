@@ -26,6 +26,9 @@ llm_client.py — доступ к языковой модели за общим 
 работа, сданная на LLM_BACKEND=fake, не принимается.
 """
 
+import logging
+import requests
+import re
 import config
 from contracts import LLMClient
 
@@ -68,18 +71,35 @@ class OllamaClient:
         self.host = config.OLLAMA_HOST
 
     def generate(self, messages: list[dict], temperature: float = 0.3) -> str:
-        """POST на {host}/api/chat с телом {"model", "messages", "stream": False}.
-
-        Ответ — в data["message"]["content"].
-        У reasoning-моделей ответ приходит с блоком <think>...</think> — решите,
-        показывать его пользователю или вырезать, и обоснуйте выбор на защите.
-        """
-        raise NotImplementedError("П4: реализуйте вызов Ollama")
+        """POST на {host}/api/chat с телом {"model", "messages", "stream": False}"""
+        url = f"{self.host}/api/chat"
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            "options": {"temperature": temperature}
+        }
+        
+        try:
+            # Сетевой запрос к Ollama с таймаутом
+            response = requests.post(url, json=payload, timeout=120)
+            response.raise_for_status()
+            
+            # Извлечение текста ответа
+            content = response.json().get("message", {}).get("content", "")
+            
+            # Удаление цепочки рассуждений для чистого вывода в UI
+            content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
+            
+            return content
+            
+        except requests.exceptions.RequestException as e:
+            logging.error(f"Ошибка соединения с Ollama: {e}")
+            return "Ошибка: локальный сервис языковой модели недоступен."
 
     def count_tokens(self, text: str) -> int:
-        """Оценка длины в токенах — та же логика, что и в GigaChatClient."""
-        raise NotImplementedError("П4: реализуйте подсчёт токенов")
-
+        """Грубая оценка: 1 токен на 3 символа кириллицы"""
+        return max(0, len(text) // 3)
 
 def build_client() -> LLMClient:
     """Выбрать бэкенд по конфигурации. Готово, менять не нужно."""

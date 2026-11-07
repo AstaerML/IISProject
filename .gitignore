@@ -11,6 +11,7 @@ env/
 
 # Тестовые файлы
 test.py
+check_pipeline.py
 
 # Локальные данные / индексы
 data/chroma/
