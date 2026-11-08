@@ -13,9 +13,13 @@ env/
 # Тестовые файлы
 test.py
 check_pipeline.py
+check_memory.py
+check_dialog.py
+msg.txt
 
 # Локальные данные / индексы
 data/chroma/
+data/memory.db
 .DS_Store
 
 # Бандлы

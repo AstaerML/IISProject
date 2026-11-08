@@ -47,12 +47,14 @@ def connect() -> sqlite3.Connection:
 
 
 def create_schema() -> None:
-    """Создать таблицу messages, если её ещё нет.
-
-    Подсказка: SCHEMA выше уже написана — выполните её и не забудьте commit().
-    """
-    # TODO (П5): выполнить SCHEMA
-    return None
+    """Создать таблицу messages, если её ещё нет."""
+    conn = connect()
+    try:
+        # Выполнение SQL-схемы для создания таблицы
+        conn.execute(SCHEMA)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def save(session_id: str, role: str, content: str) -> None:
@@ -62,9 +64,18 @@ def save(session_id: str, role: str, content: str) -> None:
     Пользуйтесь параметрами запроса (?, ?, ?), а не конкатенацией строк —
     иначе получите SQL-инъекцию в дополнение к prompt-инъекции из П7.
     """
-    # TODO (П5): вставить реплику в messages
-    return None
-
+    conn = connect()
+    try:
+        # Отметка времени формируется в текстовом виде с точностью до секунды
+        timestamp = datetime.now().isoformat(timespec="seconds")
+        # Использование параметров запроса (?, ?, ?, ?) для предотвращения SQL-инъекций
+        conn.execute(
+            "INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)",
+            (session_id, role, content, timestamp)
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 def window(session_id: str, n: int = config.MEMORY_WINDOW) -> list[Message]:
     """Последние n сообщений сессии в хронологическом порядке.
@@ -72,11 +83,26 @@ def window(session_id: str, n: int = config.MEMORY_WINDOW) -> list[Message]:
     Ловушка: ORDER BY id DESC LIMIT n даёт последние n, но в обратном порядке.
     Разверните результат перед возвратом, иначе LLM прочитает диалог задом наперёд.
     """
-    # TODO (П5): выбрать последние n сообщений сессии
-    return []
-
+    conn = connect()
+    try:
+        # Выборка с ограничением по сессии для изоляции диалогов
+        rows = conn.execute(
+            "SELECT role, content FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?",
+            (session_id, n)
+        ).fetchall()
+    finally:
+        conn.close()
+    
+    # Разворот списка для исправления "ловушки порядка" (возврат к хронологии от старого к новому)
+    rows.reverse()
+    return [Message(role=r[0], content=r[1]) for r in rows]
 
 def clear(session_id: str) -> None:
     """Удалить историю сессии. Нужна кнопке очистки в app.py (П6)."""
-    # TODO (П5): удалить реплики сессии
-    return None
+    conn = connect()
+    try:
+        # Удаление записей конкретной сессии
+        conn.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
+        conn.commit()
+    finally:
+        conn.close()
