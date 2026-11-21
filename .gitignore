@@ -21,6 +21,7 @@ msg.txt
 data/chroma/
 data/memory.db
 .DS_Store
+*:Zone.Identifier
 
 # Бандлы
 *.bundle

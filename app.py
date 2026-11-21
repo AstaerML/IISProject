@@ -28,7 +28,7 @@ import streamlit as st
 import config
 from orchestrator import Orchestrator
 
-st.set_page_config(page_title="Справочный ассистент", page_icon="🔎")
+st.set_page_config(page_title="Генератор эксплуатационной документации", page_icon="📄", layout="wide")
 
 
 @st.cache_resource
@@ -46,8 +46,11 @@ if "history" not in st.session_state:
 orchestrator = get_orchestrator()
 
 # TODO (П6): замените заголовок и подсказку на свои
-st.title("Справочный ассистент")
-st.caption("Отвечает по загруженной базе знаний и ссылается на источники.")
+st.title("Генератор эксплуатационной документации")
+st.caption(
+    "Консультации по ГОСТ 2.601-2019 и ГОСТ 2.610-2019 и черновики разделов ЭД. "
+    "Не вводите персональные данные и сведения ограниченного доступа."
+)
 
 # Готовая часть, не убирать: на офлайн-заглушке ответы выглядят осмысленно,
 # и без плашки это легко принять за работающую систему — в том числе на защите.
@@ -71,7 +74,7 @@ for role, content in st.session_state.history:
     with st.chat_message(role):
         st.markdown(content)
 
-if question := st.chat_input("Задайте вопрос по базе знаний"):
+if question := st.chat_input("Например: какие разделы обязательны в паспорте изделия?"):
     st.session_state.history.append(("user", question))
     with st.chat_message("user"):
         st.markdown(question)

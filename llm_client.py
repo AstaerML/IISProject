@@ -82,7 +82,7 @@ class OllamaClient:
         
         try:
             # Сетевой запрос к Ollama с таймаутом
-            response = requests.post(url, json=payload, timeout=120)
+            response = requests.post(url, json=payload, timeout=240)
             response.raise_for_status()
             
             # Извлечение текста ответа
