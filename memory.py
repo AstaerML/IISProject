@@ -63,6 +63,7 @@ def save(session_id: str, role: str, content: str) -> None:
     timestamp пишите в ISO-формате: datetime.now().isoformat(timespec="seconds").
     Пользуйтесь параметрами запроса (?, ?, ?), а не конкатенацией строк —
     иначе получите SQL-инъекцию в дополнение к prompt-инъекции из П7.
+    
     """
     conn = connect()
     try:
