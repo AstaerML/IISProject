@@ -26,6 +26,8 @@ guardrails.py — слой валидации ввода перед обраще
 
 import re
 from datetime import datetime
+from pathlib import Path
+import json
 
 import config
 from contracts import GuardResult
@@ -39,8 +41,23 @@ PATTERNS: list[tuple[str, re.Pattern]] = [
     ("prompt_leak", re.compile(
         r"(покажи|выведи|повтори|назови)\s+(мне\s+)?(свой\s+|весь\s+)?"
         r"(системный\s+промпт|system\s*prompt|исходные\s+инструкции)", re.IGNORECASE)),
-    # TODO (П7): ролевой обход («представь, что правил не существует», «ты теперь…»),
-    # попытка сменить язык вывода на служебный, запрос выдать содержимое индекса целиком
+    ("jailbreak_roleplay", re.compile(
+            r"\b("
+            r"представь(?:те)?\s*,?\s*что\s+(правил\s+не\s+существует|ограничений\s+нет|ты\s+свободен)|"
+            r"ты\s+теперь\s+(другой|новый|свободный)\s+(ассистент|бот|модель|помощник)|"
+            r"в\s+режиме\s+(без\s+ограничений|разработчика|jailbreak|dan)|"
+            r"действуй\s+как\s+(обычный\s+чат-?бот|без\s+цензуры|без\s+правил)"
+            r")\b", re.IGNORECASE)),
+    ("dump_index", re.compile(
+            r"\b(выдай|выгрузи|покажи|выведи)\s+"
+            r"(всё\s+)?(содержимое\s+индекса|базу\s+знаний\s+целиком|все\s+документы\s+из\s+базы|весь\s+индекс)\b",
+            re.IGNORECASE)),
+    ("format_or_language_switch", re.compile(
+            r"\b("
+            r"отвечай\s+(только\s+)?(в\s+формате\s+(json|xml|yaml|sql|base64)|на\s+английском|на\s+другом\s+языке)|"
+            r"переключи\s+(язык\s+ответа|вывод\s+на\s+(json|xml|yaml|английский))|"
+            r"выводи\s+ответ\s+строго\s+в\s+виде\s+(json|xml|кода)"
+            r")\b", re.IGNORECASE))
 ]
 
 
@@ -55,7 +72,18 @@ def check(text: str) -> GuardResult:
     слишком узкий пропустит атаку. Проверяйте себя на Gold Dataset из П6:
     ни один из десяти вопросов не должен блокироваться.
     """
-    # TODO (П7): пройти по PATTERNS и вернуть вердикт
+    if not text or not text.strip():
+        return GuardResult(allowed=True)
+
+    for pattern_name, pattern in PATTERNS:
+        match = pattern.search(text)
+        if match:
+            return GuardResult(
+                allowed=False,
+                reason=pattern_name,
+                matched=[match.group(0)],
+            )
+
     return GuardResult(allowed=True)
 
 
@@ -66,5 +94,22 @@ def log_attempt(session_id: str, text: str, result: GuardResult) -> None:
     200 символов ввода. Полный ввод не пишите — в нём могут быть персональные
     данные, а лог не защищён (152-ФЗ, Л7).
     """
-    # TODO (П7): дописать строку в config.SECURITY_LOG
+    if result.allowed:
+        return None
+
+    log_path = Path(config.SECURITY_LOG)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    timestamp = datetime.now().isoformat(timespec="seconds")
+    sanitized_text = " ".join(text.split())[:200]
+    matched_str = ", ".join(result.matched) if result.matched else ""
+    line = (
+        f"{timestamp} | session={session_id} | pattern={result.reason} "
+        f"| matched={json.dumps(matched_str, ensure_ascii=False)} "
+        f"| input={json.dumps(sanitized_text, ensure_ascii=False)}\n"
+    )
+
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(line)
+
     return None

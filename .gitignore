@@ -16,12 +16,14 @@ check_pipeline.py
 check_memory.py
 check_dialog.py
 msg.txt
+test_guardrails.py
 
 # Локальные данные / индексы
 data/chroma/
 data/memory.db
 .DS_Store
 *:Zone.Identifier
+security_logs.txt
 
 # Бандлы
 *.bundle
