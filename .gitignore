@@ -21,6 +21,7 @@ test_guardrails.py
 # Локальные данные / индексы
 data/chroma/
 data/memory.db
+data/finops_baseline.json
 .DS_Store
 *:Zone.Identifier
 security_logs.txt

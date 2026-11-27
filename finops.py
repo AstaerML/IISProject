@@ -55,9 +55,9 @@ BASELINE = config.DATA_DIR / "finops_baseline.json"
 # Эталонный диалог: одинаковый до и после оптимизации, иначе замеры несравнимы.
 # ЗАМЕНИТЕ на вопросы своего домена, но потом не меняйте между двумя прогонами.
 REFERENCE_DIALOG = [
-    "ЗАМЕНИТЕ: первый вопрос по вашему домену",
-    "ЗАМЕНИТЕ: уточняющий вопрос, опирающийся на первый ответ",
-    "ЗАМЕНИТЕ: вопрос из другого раздела базы знаний",
+    "Какие разделы должны входить в руководство по эксплуатации (РЭ) по ГОСТ 2.610-2019?",
+    "А какие из этих разделов можно объединить или сократить при небольшом объёме сведений?",
+    "В каких случаях разрабатывается формуляр изделия и что в него включают?",
 ]
 
 
@@ -130,7 +130,33 @@ def estimate_tco(measurement: Measurement, dialogs_per_day: int,
     как допущение. Вторая: считайте вход и выход раздельно до самого конца, их
     цены отличаются в разы, и усреднение искажает результат.
     """
-    raise NotImplementedError("П8: реализуйте расчёт TCO")
+    if measurement.turns <= 0:
+        return {
+            "per_dialog": 0.0,
+            "per_day": 0.0,
+            "per_month": 0.0,
+            "per_year": 0.0,
+        }
+
+    prompt_per_turn = measurement.prompt_tokens / measurement.turns
+    completion_per_turn = measurement.completion_tokens / measurement.turns
+
+    cost_per_turn = (
+        (prompt_per_turn / 1_000_000) * config.PRICE_INPUT_PER_1M
+        + (completion_per_turn / 1_000_000) * config.PRICE_OUTPUT_PER_1M
+    )
+
+    per_dialog = cost_per_turn * turns_per_dialog
+    per_day = per_dialog * dialogs_per_day
+    per_month = per_day * 30
+    per_year = per_day * 365
+
+    return {
+        "per_dialog": per_dialog,
+        "per_day": per_day,
+        "per_month": per_month,
+        "per_year": per_year,
+    }
 
 
 def compare(before: Measurement, after: Measurement,
